@@ -1,0 +1,213 @@
+<!DOCTYPE html><html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Gestion des personnes</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"><!-- ================= STYLE MODERNE ================= -->
+<style>
+    body {
+        font-family: 'Segoe UI', Arial, sans-serif;
+        background: linear-gradient(135deg, #4facfe, #00f2fe);
+        padding: 20px;
+    }
+    .container {
+        max-width: 900px;
+        margin: auto;
+        background: #ffffff;
+        padding: 25px;
+        border-radius: 15px;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+    }
+    h2 {
+        text-align: center;
+        margin-bottom: 20px;
+        color: #333;
+    }
+    .form-group {
+        margin-bottom: 12px;
+    }
+    label {
+        font-weight: bold;
+    }
+    input, select {
+        width: 100%;
+        padding: 10px;
+        margin-top: 5px;
+        border-radius: 8px;
+        border: 1px solid #ccc;
+    }
+    .error {
+        color: red;
+        font-size: 13px;
+    }
+    button {
+        padding: 10px 15px;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        margin-top: 10px;
+    }
+    .btn-save { background: #007bff; color: white; }
+    .btn-edit { background: #28a745; color: white; display:none; }
+    .btn-export { background: #ff9800; color: white; float:right; }
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 20px;
+    }
+    th {
+        background: #007bff;
+        color: white;
+    }
+    th, td {
+        padding: 10px;
+        border: 1px solid #ddd;
+        text-align: center;
+    }
+</style>
+
+</head>
+<body><div class="container">
+    <h2>Gestion des personnes</h2><!-- ================= FORMULAIRE ================= -->
+<div class="form-group">
+    <label>Nom</label>
+    <input type="text" id="nom">
+    <div class="error" id="errorNom"></div>
+</div>
+
+<div class="form-group">
+    <label>Prénom</label>
+    <input type="text" id="prenom">
+    <div class="error" id="errorPrenom"></div>
+</div>
+
+<div class="form-group">
+    <label>Sexe</label>
+    <select id="sexe">
+        <option value="">-- Choisir --</option>
+        <option>Masculin</option>
+        <option>Féminin</option>
+    </select>
+    <div class="error" id="errorSexe"></div>
+</div>
+
+<div class="form-group">
+    <label>Date de naissance</label>
+    <input type="date" id="naissance">
+    <div class="error" id="errorDate"></div>
+</div>
+
+<button class="btn-save" onclick="enregistrer()">Enregistrer</button>
+<button class="btn-edit" id="btnModifier" onclick="modifier()">Modifier</button>
+<button class="btn-export" onclick="exportExcel()">Exporter Excel</button>
+
+<!-- ================= TABLEAU ================= -->
+<table id="table">
+    <thead>
+        <tr>
+            <th>Nom</th>
+            <th>Prénom</th>
+            <th>Sexe</th>
+            <th>Âge</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody id="tableBody"></tbody>
+</table>
+
+</div><script>
+    // INDEX DE LA LIGNE À MODIFIER
+    let indexModification = null;
+
+    // CALCUL DE L'ÂGE
+    function calculerAge(dateNaissance) {
+        const aujourdHui = new Date();
+        let age = aujourdHui.getFullYear() - dateNaissance.getFullYear();
+        const m = aujourdHui.getMonth() - dateNaissance.getMonth();
+        if (m < 0 || (m === 0 && aujourdHui.getDate() < dateNaissance.getDate())) age--;
+        return age;
+    }
+
+    // ENREGISTRER
+    function enregistrer() {
+        document.querySelectorAll('.error').forEach(e => e.innerText = '');
+
+        const nom = nomEl.value;
+        const prenom = prenomEl.value;
+        const sexe = sexeEl.value;
+        const naissance = naissanceEl.value;
+
+        if (!nom) return errorNom.innerText = 'Nom obligatoire';
+        if (!prenom) return errorPrenom.innerText = 'Prénom obligatoire';
+        if (!sexe) return errorSexe.innerText = 'Sexe obligatoire';
+        if (!naissance) return errorDate.innerText = 'Date obligatoire';
+
+        const dateNaissance = new Date(naissance);
+        const age = calculerAge(dateNaissance);
+        if (age < 0 || age > 120) return errorDate.innerText = 'Âge invalide';
+
+        const row = tableBody.insertRow();
+        row.insertCell(0).innerText = nom;
+        row.insertCell(1).innerText = prenom;
+        row.insertCell(2).innerText = sexe;
+        row.insertCell(3).innerText = age;
+        row.insertCell(4).innerHTML = `
+            <button onclick="chargerModification(this)">Modifier</button>
+            <button onclick="supprimer(this)">Supprimer</button>`;
+
+        resetForm();
+    }
+
+    // SUPPRIMER
+    function supprimer(btn) {
+        btn.parentNode.parentNode.remove();
+    }
+
+    // CHARGER POUR MODIFICATION
+    function chargerModification(btn) {
+        const row = btn.parentNode.parentNode;
+        indexModification = row.rowIndex - 1;
+
+        nomEl.value = row.cells[0].innerText;
+        prenomEl.value = row.cells[1].innerText;
+        sexeEl.value = row.cells[2].innerText;
+
+        btnModifier.style.display = 'inline';
+    }
+
+    // MODIFIER
+    function modifier() {
+        const row = tableBody.rows[indexModification];
+        row.cells[0].innerText = nomEl.value;
+        row.cells[1].innerText = prenomEl.value;
+        row.cells[2].innerText = sexeEl.value;
+
+        resetForm();
+        btnModifier.style.display = 'none';
+    }
+
+    // EXPORTER EN EXCEL (CSV)
+    function exportExcel() {
+        let csv = 'Nom,Prénom,Sexe,Âge\n';
+        [...tableBody.rows].forEach(r => {
+            csv += [...r.cells].slice(0,4).map(c => c.innerText).join(',') + '\n';
+        });
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'personnes.csv';
+        a.click();
+    }
+
+    // RÉINITIALISER FORMULAIRE
+    function resetForm() {
+        nomEl.value = prenomEl.value = naissanceEl.value = '';
+        sexeEl.value = '';
+    }
+
+    // RACCORCIS DES ÉLÉMENTS
+    const nomEl = document.getElementById('nom');
+    const prenomEl = document.getElementById('prenom');
+    const sexeEl = document.getElementById('sexe');
+    const naissanceEl = document.getElementById('naissance');
+</script></body>
+</html>
